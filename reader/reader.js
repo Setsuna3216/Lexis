@@ -1,3 +1,5 @@
+import { glossary, sense } from './senses.js'
+import { boundaries, extend } from './context.js'
 import { installShortcuts } from './shortcuts.js'
 import { pageScale } from './pagination.js'
 import { cards, merge, restore, saveFile } from './transfer.js'
@@ -80,6 +82,8 @@ for (const [k, t] of Object.entries({
   process: 'n. 进程，流程 · v. 处理',
 }))
   dictionary.set(k, t)
+for (const [word, meaning] of glossary) dictionary.set(word, meaning)
+const ipa = new Map(Object.entries(JSON.parse(strFromU8(unzlibSync(bytes(PHONETICS))))))
 const demo = ['The First Outage', 'A Clear Update', 'After the Fix']
 const sample = [
   `At nine on Monday morning, the first ticket landed in my queue. A user could sign in to the company network, but every file she opened took almost a minute to load.
@@ -150,6 +154,11 @@ function summary(e) {
 function detail(e) {
   const panel = $('history')
   panel.replaceChildren()
+  if (e.ipa || ipa.has(e.word)) {
+    const label = document.createElement('div')
+    label.textContent = '美式参考 /' + (e.ipa || ipa.get(e.word)) + '/'
+    panel.append(label)
+  }
   const table = paradigm(e.word, e.forms)
   if (table) {
     const forms = document.createElement('div')
@@ -323,6 +332,7 @@ let part = 0, parts = 1, lastSize = '', anchor = null
 function panelSize() {
   return panel.clientWidth + 'x' + panel.clientHeight
 }
+let progressKey = null
 function showPart(target) {
   const gap = parseFloat(getComputedStyle(flow).columnGap) || 0
   const frame = flow.getBoundingClientRect()
@@ -349,6 +359,9 @@ function showPart(target) {
     (parts > 1 ? ' · ' + (part + 1) + '/' + parts : '')
   $('fill').style.width = ((pos + (part + 1) / parts) * 100) / pages.length + '%'
   $('prev').disabled = pos === 0 && part === 0
+  if (progressKey) {
+    try { localStorage.setItem(progressKey, JSON.stringify({ pos, part })) } catch {}
+  }
   $('next').disabled = pos === pages.length - 1 && part === parts - 1
 }
 function turn(step) {
@@ -418,6 +431,8 @@ async function drawPDF() {
     panel.scrollTo(0, 0)
     const content = await page.getTextContent()
     if (id !== ticket) return
+    const edges = await boundaries(doc,index,content.items)
+    if (id !== ticket) return
     const textLayer = new TextLayer({
       textContentSource: content,
       container: layer,
@@ -439,6 +454,8 @@ async function drawPDF() {
           (dy < h * 0.55 && box.left - previous.right > h * 1.6) ||
           (dy >= h * 0.55 && Math.abs(box.height - previous.height) > 0.23 * h)
         if (separate) raw += '\n'
+        else if (dy >= h * 0.55 && raw.endsWith('-') && /^[a-z]/.test(span.textContent))
+          raw += '\u00ad'
         else if (dy >= h * 0.55 || box.left - previous.right > 0.2 * h)
           raw += ' '
       }
@@ -462,7 +479,7 @@ async function drawPDF() {
           child.dataset.before = raw.slice(Math.max(0, offset - 90), offset)
         if (child.nodeType === 1)
           child.dataset.context =
-            sentences.containing(offset)?.segment.trim() || line
+            extend(sentences.containing(offset)?.segment || line, edges)
         offset += child.textContent.length
       }
     })
@@ -532,10 +549,14 @@ function capture(word, node, rect, mode = 'auto') {
   const custom =
     old?.manual ||
     (!old?.auto && old?.meaning && old.meaning !== dictionary.get(key))
+  const hint = !custom && hits[0]?.id === 'base' ? sense(key, context) : null
+  if (hint) hits.unshift({ name: '语境提示 · 规则匹配', value: hint.meaning })
   const meaning = custom ? old.meaning : hits[0]?.value || old?.meaning || ''
   const entry = old
     ? { ...old, auto: !custom, meaning, count: old.count + 1 }
     : { word: key, meaning, auto: true, context, book, page: pos + 1, count: 1 }
+  entry.ipa = ipa.get(key) || old?.ipa || ''
+  entry.usage = hint?.usage || ''
   const records = old ? occurrences(old).map((o) => ({ ...o })) : []
   const appearance = {
     form: word,
@@ -563,7 +584,8 @@ function capture(word, node, rect, mode = 'auto') {
   persist()
   $('tip').hidden = true
   if (!pdf) showPart()
-  selected = raw
+  selected = key
+  $('phonetic').textContent = entry.ipa ? '美式参考 /' + entry.ipa + '/' : ''
   const display = $('clickedForm')
   display.textContent = info.label ? word + ' · ' + info.label : ''
   display.hidden = !info.label
@@ -645,7 +667,10 @@ on('undo', () => {
 on('sound', () => {
   if (!window.speechSynthesis) return notify('此环境不支持朗读')
   const u = new SpeechSynthesisUtterance(selected)
+  speechSynthesis.cancel()
   u.lang = 'en-US'
+  const voice = speechSynthesis.getVoices().find(v => v.lang === 'en-US' && v.localService)
+  if (voice) u.voice = voice
   u.onerror = () => notify('无法调用系统语音')
   speechSynthesis.speak(u)
 })
@@ -689,6 +714,7 @@ for (const [id, n] of [
 on('prev', () => turn(-1))
 on('next', () => turn(1))
 on('home', () => {
+  progressKey = null
   changePDF(null)
   book = 'On Call  /  Field Notes'
   pages = sample
@@ -729,7 +755,7 @@ async function transfer(kind) {
           null,
           2,
         )
-      : cards(entries)
+      : cards(entries, ipa)
     const saved = await saveFile(host, data, backup ? 'json' : 'csv')
     if (!saved) return notify('未标记为已导出')
     if (backup)
@@ -889,10 +915,13 @@ async function start(file) {
     if (!result.numPages && !result.length) throw Error('没有找到可阅读的文字')
     changePDF(result.numPages ? result : null)
     pages = pdf ? new Array(pdf.numPages) : result
-    pos = 0
+    progressKey = file ? 'lexis.position.' + JSON.stringify([file.name,file.size,file.lastModified]) : null
+    let saved
+    try { if (progressKey) saved = JSON.parse(localStorage.getItem(progressKey)) } catch {}
+    pos = Number.isInteger(saved?.pos) ? Math.max(0, Math.min(pages.length-1, saved.pos)) : 0
     book = file?.name || '粘贴的内容'
     $('load').close()
-    render()
+    render(Number.isInteger(saved?.part) ? saved.part : 0)
   } catch (e) {
     $('error').textContent =
       '无法打开，请检查文件格式、加密状态和文字层。 ' + e.message

@@ -113,3 +113,34 @@ test('Reject duplicate, reserved and missing primary bindings', () => {
   }
   assert.equal(validKeys(['', '', 'ArrowRight', '']), false)
 })
+
+import { boundaries, extend } from '../reader/context.js'
+import { sense } from '../reader/senses.js'
+import { transcribe } from '../reader/pronunciation.js'
+
+test('Word sense hints distinguish technical and everyday uses', () => {
+  assert.match(sense('derive','Words derive, as noted, from roots.').meaning,/源自/)
+  assert.match(sense('derive','Derive a formula.').meaning,/推导/)
+  assert.match(sense('arbitrary','For arbitrary values').meaning,/任意/)
+  assert.match(sense('arbitrary','An arbitrary decision').meaning,/武断/)
+  assert.equal(sense('arbitrary','It was arbitrary.'),null)
+})
+test('PDF sentence continues past page numbers and a running header', async () => {
+  const row = (str,y) => ({str,transform:[1,0,0,1,0,y],height:10,hasEOL:true})
+  const items = [row('A. Header',710),row('Words derive from',665),row('1',20)]
+  const other = [row('A. Header',710),row('these roots. Another sentence.',665)]
+  const doc = {numPages:2,getPage:async n=>({getTextContent:async()=>({items:n===1?items:other})})}
+  const edges = await boundaries(doc,1,items)
+  assert.equal(extend('Words derive from',edges),'Words derive from these roots.')
+  assert.equal(extend('Unrelated.',edges),'Unrelated.')
+  assert.equal(extend('these roots.',await boundaries(doc,2,other)),'Words derive from these roots.')
+})
+test('US phonetic transcription and multiline card with source', () => {
+  const ipa = transcribe('T R AY1')
+  assert.equal(ipa,'tɹaɪ')
+  const data = cards([{...example,ipa,usage:'try again'}])
+  const note = Papa.parse(data,{header:true}).data[0].Note
+  assert.match(note,/美式参考 \/tɹaɪ\/\r\n用法  try again/)
+  assert.ok(!note.includes('原文词形 try 原形'))
+  assert.ok(note.includes(example.context))
+})

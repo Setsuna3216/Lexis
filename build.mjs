@@ -1,3 +1,10 @@
+import { dictionary as cmu } from 'cmu-pronouncing-dictionary'
+import { transcribe } from './reader/pronunciation.js'
+import { deflateSync } from 'node:zlib'
+const ipa = Object.fromEntries(Object.entries(cmu)
+  .filter(([key]) => !key.includes('('))
+  .map(([key, value]) => [key, transcribe(value)]))
+Object.assign(ipa, { derive: 'dɪˈɹaɪv', arbitrary: 'ˈɑɹbəˌtɹɛɹi' })
 import { build } from 'esbuild'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
@@ -29,6 +36,7 @@ const b = await build({
   external: ['fs', 'path', 'crypto'],
   define: {
     SQLWASM: JSON.stringify(bin('node_modules/sql.js/dist/sql-wasm.wasm')),
+    PHONETICS: JSON.stringify(deflateSync(JSON.stringify(ipa)).toString('base64')),
     WORDS: JSON.stringify(bin('reader/data/words.z')),
     WORKER: JSON.stringify(
       bin(

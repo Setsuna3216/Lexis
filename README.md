@@ -59,3 +59,11 @@ Press **←** or **→** to turn pages. Text fields and dialogs keep their own k
 Open the keyboard icon in the header. Select **方向键 ＋ 鼠标侧键** and save to use the browser back and forward buttons alongside the arrow keys. To record a different binding, select a slot and press a single key or the middle or side mouse button. Esc cancels capture. The two primary slots are required and each input can only be assigned once.
 
 Bindings are stored locally for the current browser origin or WebView2 profile. If mouse software or the browser intercepts back/forward before Lexis receives it, map the side buttons to PageUp and PageDown in your mouse software and bind those two keys in Lexis.
+
+## Reading and review in v1.11
+
+- Reopen the same file in the same browser profile to resume. Local storage keys use the file name, size and modification time. The bookmark contains the page and column, so resizing can shift the exact line.
+- PDF text selection checks adjacent pages for a sentence continuation. The heuristic skips isolated running headers and page numbers. Scans without text and complex columns may still need manual edits.
+- The built-in dictionary includes a small technical glossary and phrase rules in reader/senses.js. Manual definitions and higher-priority dictionary hits take precedence. Click a word again to refresh its automatic definition. Already exported cards stay marked as exported.
+- At build time reader/pronunciation.js approximates American IPA from CMUdict. Pronunciation variants and stress placement can differ from the operating system's speech voice. Audio uses system speech synthesis, preferring local US English.
+- The four-column CSV keeps pronunciation, usage, forms, examples and sources in Note. Back up your vocabulary as JSON before switching between browser files or desktop profiles.

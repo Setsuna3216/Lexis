@@ -21,7 +21,7 @@ export function createManager(dictionary, norm) {
     for (const src of sources) {
       if (!src.enabled) continue
       const value = maps.get(src.id)?.get(key)
-      if (value) hits.push({ name: src.name, value })
+      if (value) hits.push({ id: src.id, name: src.name, value })
     }
     return hits
   }

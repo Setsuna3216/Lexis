@@ -24,31 +24,31 @@ const records = (e) =>
         },
       ]
 
-export function cards(entries) {
+export function cards(entries, ipa = new Map()) {
   const rows = ['Front,Back,Tag,Note']
   for (const e of entries) {
     const seen = records(e)
     const table = paradigm(e.word, seen)
     const lines = []
-    if (table)
-      lines.push(table.map(([type, value]) => type + ' ' + value).join(' · '))
-    lines.push(
-      '原文词形 ' +
-        unique(
-          seen.map((r) => [r.form, r.label].filter(Boolean).join(' ')),
-        ).join(' / '),
-    )
+    const pronunciation = e.ipa || ipa.get(e.word)
+    if (pronunciation) lines.push('美式参考 /' + pronunciation + '/')
+    if (e.usage) lines.push('用法  ' + e.usage)
+    const originals = unique(seen.filter(r => key(r.form) !== key(e.word))
+      .map(r => [r.form, r.label].filter(Boolean).join(' ')))
+    if (originals.length) lines.push('原文词形  ' + originals.join(' / '))
+    if (table) for (const [type, value] of table)
+      if (value !== e.word) lines.push(type + '  ' + value)
     for (const example of unique(
       seen.map((r) =>
         [
-          r.context?.trim(),
-          [r.book, r.page ? 'p. ' + r.page : ''].filter(Boolean).join(' · '),
+          r.context?.trim() ? '例句  ' + r.context.trim() : '',
+          (r.book || r.page ? '来源  ' : '') + [r.book, r.page ? 'p. ' + r.page : ''].filter(Boolean).join(' · '),
         ]
           .filter(Boolean)
           .join('\n'),
       ),
     ))
-      lines.push(example)
+      lines.push((lines.length ? '\n' : '') + example)
     rows.push(
       [e.word, e.meaning, 'English Vocabulary', lines.join('\n')]
         .map(csvCell)
@@ -123,6 +123,8 @@ function validate(e) {
     typeof e.word === 'string' &&
     key(e.word) &&
     typeof e.meaning === 'string' &&
+    (e.ipa == null || typeof e.ipa === 'string') &&
+    (e.usage == null || typeof e.usage === 'string') &&
     typeof e.context === 'string' &&
     typeof e.book === 'string' &&
     validNumber(e.page) &&
