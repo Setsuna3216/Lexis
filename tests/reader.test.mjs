@@ -90,3 +90,26 @@ test('Plain arrows turn pages without intercepting edits or modified shortcuts',
     assert.equal(arrowStep({key:'ArrowRight',...override}),0)
   }
 })
+
+import { defaults, validKeys, stepFor } from '../reader/shortcuts.js'
+
+test('Arrow defaults do not take over browser side buttons', () => {
+  assert.ok(validKeys(defaults))
+  assert.equal(stepFor(defaults, 'Mouse3'), 0)
+  assert.equal(stepFor(defaults, 'ArrowRight'), 1)
+})
+
+test('Mouse and keyboard can coexist, including reversed side buttons', () => {
+  const bindings = ['ArrowLeft', 'Mouse4', 'ArrowRight', 'Mouse3']
+  assert.ok(validKeys(bindings))
+  assert.equal(stepFor(bindings, 'Mouse3'), 1)
+  assert.equal(stepFor(bindings, 'Mouse4'), -1)
+  assert.equal(stepFor(bindings, 'ArrowLeft'), -1)
+})
+
+test('Reject duplicate, reserved and missing primary bindings', () => {
+  for (const bad of ['Mouse0','Mouse2','Escape','ArrowLeft']) {
+    assert.equal(validKeys(['ArrowLeft', '', 'ArrowRight', bad]), false)
+  }
+  assert.equal(validKeys(['', '', 'ArrowRight', '']), false)
+})

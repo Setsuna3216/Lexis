@@ -8,7 +8,7 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; script-src 'wasm-unsafe-eval' 'unsafe-inline' blob:; font-src blob: data:; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src blob:"
   />
-  <title>Lexis v1.9 · 阅读器</title>
+  <title>Lexis v1.10 · 阅读器</title>
   <style>
     * {
       box-sizing: border-box;
@@ -717,6 +717,21 @@
       main, body.hide main { padding-block: 2px; }
       #tip { display: none; }
     }
+    #shortcuts { width:min(525px,95vw); overflow:auto; max-height:92dvh; }
+    .keygrid { display:grid; grid-template-columns:auto 1fr 1fr 30px; gap:10px; align-items:center; margin:18px 0 12px; }
+    .keygrid button { padding:9px 3px; min-height:41px; }
+    .keygrid [aria-pressed=true] { background:var(--tint); border-color:var(--accent); }
+    #keyHint { color:var(--accent); font-size:14px; min-height:42px; margin:12px 0; }
+    #shortcuts .row { gap:7px; flex-wrap:wrap }
+    #shortcuts .hint { line-height:1.65; color:var(--soft); font-size:13px; margin:14px 0; }
+    @media(max-width:520px) {
+      #shortcuts { padding:16px }
+      .keygrid { gap:5px; font-size:13px }
+      .keygrid button { font-size:12px }
+      header { gap:2px }
+      header button { padding-inline:4px; gap:3px }
+    }
+    @media(max-width:380px) { header>svg {display:none} }
   </style>
   <header>
     <svg width="34" height="36" viewBox="0 0 36 36">
@@ -727,7 +742,7 @@
       <path fill="#dba149" d="M20 9Q22 2 31 0Q30 6 20 9" /></svg
     ><b class="logo"
       >Lexis<small class="wide" style="font: 12px system-ui; letter-spacing: 0">
-        v1.9</small
+        v1.10</small
       ></b
     >
     <div class="grow"></div>
@@ -738,12 +753,28 @@
       data-i="moon"
       aria-label="明暗切换"
     ></button
-    ><button id="manage" title="词典管理">
+    ><button id="keySettings" title="翻页快捷键" aria-label="翻页快捷键" data-i="keyboard"><span class="wide">快捷键</span></button><button id="manage" title="词典管理">
       词典<span class="wide">管理</span></button
     ><button id="toggle" data-i="book">
       词库 <span class="count">0</span>
     </button>
   </header>
+  <dialog id="shortcuts" aria-labelledby="keysTitle">
+    <h3 id="keysTitle">翻页快捷键</h3>
+    <p class="hint">主键和备用键都能翻页。点击键位后，按下要使用的键盘按键、鼠标侧键或中键。</p>
+    <div class="row">
+      <button id="sidePreset">方向键 ＋ 鼠标侧键</button>
+      <button class="plain" id="swapKeys">对调备用键</button>
+    </div>
+    <div class="keygrid">
+      <span></span><small>主键</small><small>备用键</small><span></span>
+      <b>上一页</b><button data-slot="0"></button><button data-slot="1"></button><button class="plain" data-clear="1" aria-label="清除上一页备用键">×</button>
+      <b>下一页</b><button data-slot="2"></button><button data-slot="3"></button><button class="plain" data-clear="3" aria-label="清除下一页备用键">×</button>
+    </div>
+    <div id="keyHint" role="status"></div>
+    <p class="hint">如果侧键触发了浏览器后退或前进，请在鼠标软件中将它们映射为 PageUp 和 PageDown，再绑定为备用键。</p>
+    <div class="row"><button class="plain" id="defaultKeys">恢复默认</button><div class="grow"></div><button id="cancelKeys">取消</button><button id="saveKeys" class="solid">保存</button></div>
+  </dialog>
   <main>
     <section>
       <nav>
@@ -790,7 +821,7 @@
       <div class="row">
         <h3 class="grow">
           我的生词 <span class="count">0</span>
-          <small style="font: 12px system-ui">v1.9</small>
+          <small style="font: 12px system-ui">v1.10</small>
         </h3>
         <button
           class="plain"

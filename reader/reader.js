@@ -1,4 +1,5 @@
-import { arrowStep, pageScale } from './pagination.js'
+import { installShortcuts } from './shortcuts.js'
+import { pageScale } from './pagination.js'
 import { cards, merge, restore, saveFile } from './transfer.js'
 import verbMeanings from './data/verbMeanings.json' with { type: 'json' }
 import { analyze, paradigm } from './forms.js'
@@ -9,6 +10,7 @@ import { TextLayer, getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 const $ = (id) => document.getElementById(id),
   on = (id, fn) => ($(id).onclick = fn)
 const icons = {
+  keyboard: 'M2 5h20v14H2z M5 9h.3M9 9h.3M13 9h.3M17 9h.3 M5 12h.3M9 12h.3M13 12h.3M17 12h.3M8 15h8',
   book: 'M4 4h16v16H4z M9 4v16',
   folder: 'M2 19V5h8l2 3h10v11z',
   moon: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
@@ -652,14 +654,9 @@ document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('aside,dialog,#toggle,#deleted'))
     document.body.classList.remove('show')
 })
+installShortcuts(turn, notify)
 document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return
-  const step = arrowStep(e)
-  if (step) {
-    e.preventDefault()
-    turn(step)
-    return
-  }
   if (e.key === 'Escape') $('pop').hidden = true
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
     e.preventDefault()

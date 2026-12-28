@@ -53,3 +53,9 @@ The word tables in `reader/data` include an [ECDICT](https://github.com/skywind3
 ## Reading controls in v1.9
 
 Press **←** or **→** to turn pages. Text fields and dialogs keep their own keyboard controls. PDFs fit both dimensions by default. Use **+** or **−** to zoom and click the percentage to return to whole-page view. Reflowable documents split long sections into screen-sized pages. The second counter shows the position within the section.
+
+## Custom shortcuts in v1.10
+
+Open the keyboard icon in the header. Select **方向键 ＋ 鼠标侧键** and save to use the browser back and forward buttons alongside the arrow keys. To record a different binding, select a slot and press a single key or the middle or side mouse button. Esc cancels capture. The two primary slots are required and each input can only be assigned once.
+
+Bindings are stored locally for the current browser origin or WebView2 profile. If mouse software or the browser intercepts back/forward before Lexis receives it, map the side buttons to PageUp and PageDown in your mouse software and bind those two keys in Lexis.
