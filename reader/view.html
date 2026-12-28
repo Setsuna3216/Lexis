@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'wasm-unsafe-eval' 'unsafe-inline' blob:; font-src blob: data:; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src blob:"
+  />
+  <title>Lexis v1.8 · 阅读器</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      --bg: #f6f5ef;
+      --paper: #fffefa;
+      --ink: #22382f;
+      --soft: #65766d;
+      --line: #dedfd5;
+      --accent: #116651;
+      --tint: #e1f0e6;
+      --mark: #ffe6a3;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        15px system-ui,
+        'Microsoft YaHei',
+        sans-serif;
+    }
+    body.dark {
+      --bg: #15211f;
+      --paper: #1f2d29;
+      --ink: #eeeadd;
+      --soft: #aec3b9;
+      --line: #39514a;
+      --accent: #93dbbd;
+      --tint: #314e43;
+      --mark: #735424;
+    }
+    header,
+    nav,
+    button,
+    .row,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header {
+      height: 74px;
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+      padding: 0 4%;
+    }
+    b.logo {
+      font: bold 30px Georgia;
+      letter-spacing: -1px;
+      margin-right: 18px;
+    }
+    .grow {
+      flex: 1;
+      min-width: 0;
+    }
+    .cut {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    button,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      padding: 10px 14px;
+    }
+    button {
+      cursor: pointer;
+      justify-content: center;
+      font-size: 14px;
+      gap: 7px;
+    }
+    button:hover {
+      background: var(--tint);
+      color: var(--accent);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .solid {
+      background: #12654f;
+      color: white;
+      border: 0;
+    }
+    .plain {
+      border: none;
+      background: transparent;
+      padding: 7px;
+    }
+    .ico {
+      width: 19px;
+      height: 19px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 325px;
+      max-width: 1250px;
+      gap: 26px;
+      margin: 30px auto;
+      padding: 0 3%;
+    }
+    section,
+    aside,
+    dialog,
+    #pop {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: 17px;
+      box-shadow: 0 3px 9px #172a2004;
+      color: var(--ink);
+    }
+    section {
+      min-width: 0;
+      overflow: hidden;
+    }
+    nav,
+    footer {
+      padding: 16px 26px;
+      color: var(--soft);
+      font-size: 14px;
+    }
+    nav {
+      border-bottom: 1px solid var(--line);
+    }
+    footer {
+      border-top: 1px solid var(--line);
+    }
+    article {
+      padding: 38px 8% 18px;
+      min-height: 500px;
+    }
+    small,
+    label {
+      color: var(--soft);
+      font-size: 13px;
+    }
+    label {
+      color: var(--accent);
+      letter-spacing: 2px;
+      font: bold 12px monospace;
+    }
+    h1 {
+      font: normal clamp(31px, 3.4vw, 48px)/1.12 Georgia;
+      margin: 16px 0 26px;
+      letter-spacing: -1.2px;
+      overflow-wrap: anywhere;
+    }
+    #text {
+      font:
+        21px/1.8 Georgia,
+        serif;
+      overflow-wrap: anywhere;
+    }
+    p {
+      margin: 0 0 1em;
+    }
+    w {
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    w:hover {
+      background: var(--tint);
+    }
+    w.saved {
+      background: var(--mark);
+    }
+    aside {
+      padding: 22px;
+      height: fit-content;
+      position: sticky;
+      top: 15px;
+    }
+    h3 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .count {
+      border-radius: 7px;
+      color: var(--accent);
+      background: var(--tint);
+      font: 600 14px system-ui;
+      padding: 3px 9px;
+    }
+    #items {
+      margin: 18px 0;
+      max-height: 55vh;
+      overflow: auto;
+    }
+    .item {
+      padding: 15px 0;
+      border-top: 1px solid var(--line);
+    }
+    .item button:first-child {
+      display: block;
+      text-align: left;
+      overflow-wrap: anywhere;
+      flex: 1;
+      min-width: 0;
+      padding: 1px;
+    }
+    .item b {
+      font: bold 19px Georgia;
+      display: block;
+      margin-bottom: 6px;
+    }
+    .item small {
+      display: block;
+      line-height: 1.55;
+    }
+    #empty {
+      text-align: center;
+      padding: 36px 0;
+      line-height: 1.8;
+    }
+    #empty svg {
+      display: block;
+      margin: auto auto 18px;
+    }
+    #export {
+      width: 100%;
+    }
+    #pop {
+      position: fixed;
+      padding: 16px 18px;
+      width: min(330px, 94vw);
+      box-shadow: 0 8px 35px #112a2030;
+      z-index: 5;
+    }
+    #term {
+      font: bold 23px Georgia;
+    }
+    #meaning {
+      margin: 12px 0;
+      font-size: 15px;
+      max-height: 20vh;
+      overflow: auto;
+    }
+    #pop .row:last-child {
+      color: var(--accent);
+      font-size: 13px;
+      border-top: 1px solid var(--line);
+      padding-top: 6px;
+    }
+    dialog {
+      max-width: min(440px, 95vw);
+      padding: 25px;
+      width: 100%;
+    }
+    dialog::backdrop {
+      background: #102a2366;
+    }
+    textarea,
+    input {
+      width: 100%;
+      margin: 10px 0;
+    }
+    #tip {
+      background: var(--tint);
+      color: var(--accent);
+      padding: 11px 16px;
+      border-radius: 9px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    #bar {
+      height: 4px;
+      background: var(--line);
+      border-radius: 10px;
+    }
+    #fill {
+      height: 100%;
+      background: var(--accent);
+    }
+    #notice {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #164e41;
+      color: white;
+      padding: 13px 20px;
+      border-radius: 12px;
+      z-index: 12;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    body.hide main {
+      grid-template-columns: minmax(0, 850px);
+      justify-content: center;
+    }
+    body.hide aside {
+      display: none;
+    }
+    @media (max-width: 880px) {
+      main {
+        display: block;
+        margin: 14px auto;
+      }
+      aside {
+        display: none;
+        position: fixed;
+        top: 74px;
+        right: 3%;
+        width: min(350px, 94%);
+        max-height: 82vh;
+        overflow: auto;
+        z-index: 4;
+        box-shadow: 0 12px 42px #0002;
+      }
+      body.show aside {
+        display: block;
+      }
+      header,
+      nav,
+      footer {
+        gap: 5px;
+        padding: 10px 12px;
+      }
+      header {
+        height: 63px;
+      }
+      b.logo {
+        margin: 0;
+        font-size: 24px;
+      }
+      article {
+        padding: 26px 6%;
+      }
+      header button {
+        padding: 9px;
+      }
+      .wide {
+        display: none;
+      }
+      #text {
+        font-size: 19px;
+      }
+    }
+    #pdfNav,
+    #fit {
+      display: none;
+    }
+    .pdf #pdfNav,
+    .pdf #fit {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    #jump {
+      padding: 5px;
+      width: 64px;
+      margin: 0;
+      text-align: center;
+    }
+    .pdf article {
+      padding: 0;
+      min-height: 0;
+    }
+    .pdf #title,
+    .pdf #chapter {
+      display: none;
+    }
+    .pdf #text {
+      overflow-x: auto;
+      line-height: 1;
+      min-height: 150px;
+      background: #e4e4de;
+      font: 14px system-ui;
+      color: #26352c;
+    }
+    .sheet {
+      position: relative;
+      margin: auto;
+      background: white;
+    }
+    .sheet canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .textLayer {
+      position: absolute;
+      inset: 0;
+      overflow: clip;
+      line-height: 1;
+      text-size-adjust: none;
+      forced-color-adjust: none;
+      transform-origin: 0 0;
+    }
+    .textLayer :is(span, br) {
+      color: transparent;
+      position: absolute;
+      white-space: pre;
+      cursor: text;
+      transform-origin: 0 0;
+    }
+    .textLayer w.saved {
+      background: #ffbc0059;
+    }
+    .textLayer w:hover {
+      background: #24b07642;
+    }
+    .textLayer ::selection {
+      background: #489aff55;
+    }
+    @media (max-width: 620px) {
+      .pdf nav {
+        flex-wrap: wrap;
+      }
+      .pdf #book {
+        flex-basis: 75%;
+      }
+      .pdf #pdfNav {
+        margin-right: auto;
+      }
+    }
+    #manager {
+      width: min(550px, 96vw);
+      max-height: 92dvh;
+      overflow: auto;
+    }
+    #manager .intro,
+    #manager details,
+    #dictMessage {
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--soft);
+      margin: 12px 0;
+    }
+    #manager summary {
+      cursor: pointer;
+    }
+    #manager details small {
+      display: block;
+      margin-top: 6px;
+    }
+    #dictRows .row {
+      gap: 3px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    #dictRows b {
+      display: block;
+      font-size: 15px;
+      margin-bottom: 3px;
+    }
+    #dictRows button {
+      font-size: 17px;
+      min-width: 30px;
+      padding: 6px;
+    }
+    #dictRows button[role='switch'] {
+      background: var(--bg);
+      font-size: 12px;
+      margin-right: 6px;
+      border: 0;
+    }
+    #dictRows button[aria-checked='true'] {
+      background: var(--tint);
+      color: var(--accent);
+    }
+    #matches {
+      max-height: 160px;
+      overflow: auto;
+      margin-bottom: 14px;
+    }
+    #matches div,
+    #meaning div {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 4px 0 10px;
+    }
+    #matches small,
+    #meaning small {
+      color: var(--accent);
+      display: block;
+      overflow-wrap: anywhere;
+    }
+    #manager #dictMessage {
+      color: var(--accent);
+    }
+    #manager #dictMessage.bad {
+      color: #c75d3b;
+    }
+    #query {
+      min-width: 0;
+    }
+    #dictFile[hidden] {
+      display: none !important;
+    }
+    @media (max-width: 520px) {
+      header button {
+        padding: 7px;
+      }
+      header {
+        gap: 3px;
+      }
+      header b.logo {
+        font-size: 21px;
+      }
+      #manage {
+        font-size: 13px;
+      }
+      #manager {
+        padding: 16px;
+      }
+    }
+
+    .wordline {
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+    .wordline b {
+      min-width: 0;
+    }
+    .lookups {
+      font: 12px system-ui;
+      color: var(--soft);
+      white-space: nowrap;
+    }
+    .item .deleteWord {
+      height: 44px;
+      flex: 0 0 44px;
+      background: #c14d4010;
+      color: #ba493d;
+      border: 1px solid #c14d4026;
+      border-radius: 12px;
+      font: 32px/1 Arial;
+      padding: 0;
+    }
+    .dark .item .deleteWord {
+      color: #ffa69c;
+    }
+    .item .deleteWord:hover,
+    .item .deleteWord:focus-visible {
+      color: white;
+      background: #b13e33;
+    }
+    #deleted {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      max-width: 92vw;
+      background: #163f35;
+      color: white;
+      padding: 8px 12px 8px 18px;
+      border-radius: 13px;
+      box-shadow: 0 4px 18px #0002;
+    }
+    #restoreWord {
+      flex: none;
+      background: transparent;
+      color: #ffdb94;
+      border: 0;
+      font-weight: bold;
+    }
+    #history {
+      overflow: auto;
+      max-height: 49vh;
+      margin: 10px 0 20px;
+      overflow-wrap: anywhere;
+    }
+    .conjugations {
+      display: grid;
+      grid-template-columns: 100px 1fr;
+      gap: 7px;
+      background: var(--tint);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .exampleRow {
+      border-top: 1px solid var(--line);
+      padding: 12px 0;
+      line-height: 1.6;
+    }
+    .exampleRow strong {
+      color: var(--accent);
+      font-size: 14px;
+    }
+    .inflection {
+      font-size: 13px;
+      color: var(--accent);
+      line-height: 1.5;
+      margin-bottom: 6px;
+      overflow-wrap: anywhere;
+    }
+    #clickedForm {
+      background: var(--tint);
+      padding: 6px 9px;
+      border-radius: 6px;
+      margin-top: 6px;
+    }
+    #literal,
+    #partOfSpeech {
+      font-size: 12px;
+      text-decoration: underline;
+      color: var(--soft);
+      padding: 3px;
+    }
+    #pop {
+      max-height: 88dvh;
+      overflow: auto;
+    }
+    .transfer {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+    .transfer .row {
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .transfer button {
+      white-space: nowrap;
+      padding: 10px 8px;
+    }
+    #export {
+      width: auto;
+    }
+    #items {
+      max-height: min(49vh, calc(100dvh - 335px));
+    }
+    aside {
+      max-height: 90dvh;
+      overflow: auto;
+    }
+    @media (max-width: 880px) {
+      aside {
+        max-height: 80dvh;
+      }
+    }
+  </style>
+  <header>
+    <svg width="34" height="36" viewBox="0 0 36 36">
+      <path
+        fill="#10654f"
+        d="M1 5Q10 4 17 11V33Q11 27 1 27M20 12Q26 6 35 6V27Q26 27 20 33"
+      />
+      <path fill="#dba149" d="M20 9Q22 2 31 0Q30 6 20 9" /></svg
+    ><b class="logo"
+      >Lexis<small class="wide" style="font: 12px system-ui; letter-spacing: 0">
+        v1.8</small
+      ></b
+    >
+    <div class="grow"></div>
+    <button id="open" data-i="folder">打开<span class="wide">文件</span></button
+    ><button
+      class="plain"
+      id="theme"
+      data-i="moon"
+      aria-label="明暗切换"
+    ></button
+    ><button id="manage" title="词典管理">
+      词典<span class="wide">管理</span></button
+    ><button id="toggle" data-i="book">
+      词库 <span class="count">0</span>
+    </button>
+  </header>
+  <main>
+    <section>
+      <nav>
+        <button id="home" class="plain" data-i="home" title="返回示例"></button>
+        <div id="book" class="grow cut"></div>
+        <div id="pdfNav">
+          <input id="jump" aria-label="PDF 页码" type="number" min="1" /><small
+            id="total"
+          ></small
+          ><button id="goPage" class="plain">跳转</button>
+        </div>
+        <button class="plain" title="恢复适宽" id="fit"></button
+        ><button class="plain" id="minus">A−</button
+        ><button class="plain" id="plus">A+</button>
+      </nav>
+      <article>
+        <label id="chapter"></label>
+        <h1 id="title"></h1>
+        <div id="text"></div>
+        <div id="tip">
+          点一下 <b>mitigate</b> 查词并收藏，拖选短语也能保存。
+        </div>
+      </article>
+      <footer>
+        <button
+          id="prev"
+          class="plain"
+          data-i="left"
+          aria-label="上一页"
+        ></button>
+        <div id="bar" class="grow"><div id="fill"></div></div>
+        <span id="page"></span
+        ><button
+          id="next"
+          class="plain"
+          data-i="right"
+          aria-label="下一页"
+        ></button>
+      </footer>
+    </section>
+    <aside>
+      <div class="row">
+        <h3 class="grow">
+          我的生词 <span class="count">0</span>
+          <small style="font: 12px system-ui">v1.8</small>
+        </h3>
+        <button
+          class="plain"
+          id="close"
+          data-i="close"
+          aria-label="收起"
+        ></button>
+      </div>
+      <div id="items"></div>
+      <div id="empty">
+        <svg width="132" height="100" viewBox="0 0 132 100">
+          <circle cx="66" cy="49" r="47" fill="#e6efe5" />
+          <circle cx="96" cy="22" r="9" fill="#efbc61" />
+          <g
+            stroke="#24634f"
+            stroke-width="2"
+            fill="#fffdf2"
+            stroke-linejoin="round"
+          >
+            <path d="M10 40L63 53L119 39V80L64 89L10 80Z" fill="#74ac8e" />
+            <path
+              d="M16 33Q42 28 65 46Q86 29 114 33V74Q86 71 65 85Q44 70 16 74Z"
+            />
+            <path
+              d="M65 46V84M26 44L52 51M26 52L52 59M26 60L40 64M78 51L103 44M78 59L103 52"
+            />
+            <path fill="#eab156" d="M87 35L87 66L93 61L99 63V33Z" />
+          </g></svg
+        >阅读时，点一下就能记住<br /><small>生词和原句会一起保存在这里</small>
+      </div>
+      <div class="transfer">
+        <small>Oblivionis · CSV</small>
+        <div class="row">
+          <button class="solid grow" id="export">导出新词</button
+          ><button id="exportAll">导出全部</button>
+        </div>
+        <div class="row">
+          <button class="plain grow" id="full">备份生词</button
+          ><button class="plain grow" id="restore">恢复备份</button>
+        </div>
+        <input id="restoreFile" type="file" hidden accept=".json,.csv" />
+      </div>
+    </aside>
+  </main>
+  <div id="pop" hidden>
+    <div class="row">
+      <b class="grow cut" id="term"></b
+      ><button
+        class="plain"
+        id="sound"
+        data-i="sound"
+        aria-label="朗读"
+      ></button
+      ><button
+        class="plain"
+        id="dismiss"
+        data-i="close"
+        aria-label="关闭"
+      ></button>
+    </div>
+    <div id="clickedForm" class="inflection"></div>
+    <div class="row">
+      <button id="literal" class="plain" hidden></button
+      ><button id="partOfSpeech" class="plain" hidden></button>
+    </div>
+    <div id="meaning"></div>
+    <div class="row">
+      <span id="status" class="grow"></span
+      ><button class="plain" id="undo">撤销</button>
+    </div>
+  </div>
+  <dialog id="manager">
+    <div class="row">
+      <h3 class="grow">词典管理</h3>
+      <button
+        id="endManage"
+        class="plain"
+        data-i="close"
+        aria-label="关闭"
+      ></button>
+    </div>
+    <p class="intro">
+      按从上到下的顺序查词，优先保存首个匹配的释义。手动编辑过的释义会保留。
+    </p>
+    <div id="dictRows"></div>
+    <div class="row" style="margin-top: 16px">
+      <button id="importDict" class="solid">＋ 导入词典</button
+      ><button class="plain" id="example">下载 CSV 模板</button>
+    </div>
+    <input
+      hidden
+      type="file"
+      id="dictFile"
+      accept=".csv,.tsv,.txt,.json,.db,.sqlite,.sqlite3,.mdx"
+    />
+    <div id="dictMessage" role="status"></div>
+    <details>
+      <summary>支持哪些格式？</summary>
+      <small
+        >每个文件最多 100 MB，请仅使用可信词典。<br />CSV / TSV / TXT ·
+        UTF-8，前两列为单词、释义。<br />JSON · {"server":"服务器"} 或 Word /
+        Meaning 对象数组。<br />SQLite · 读取首个含 word 和 meaning、translation
+        或 definition 的表。<br />MDX · 仅未加密的 2.x 原始或 zlib
+        块，提取纯文字，不加载 MDD 图片或音频。</small
+      >
+    </details>
+    <div class="row">
+      <input
+        id="query"
+        placeholder="试查单词或短语，不加入生词"
+        aria-label="试查"
+      /><button id="tryWord" style="flex-shrink: 0">试查</button>
+    </div>
+    <div id="matches"></div>
+    <small
+      >词典保存在本机当前浏览器或应用内，清理数据前请保留原词典文件。</small
+    >
+  </dialog>
+  <dialog id="downloadCheck">
+    <form method="dialog">
+      <h3>CSV 已下载成功吗？</h3>
+      <p>浏览器无法确认文件是否保存。确认后，这批词将从下次新词导出中排除。</p>
+      <div class="row">
+        <button value="cancel">暂不标记</button
+        ><button class="solid" value="saved">已保存</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="load">
+    <div class="row">
+      <h3 class="grow">打开阅读材料</h3>
+      <button
+        class="plain"
+        data-i="close"
+        onclick="this.closest('dialog').close()"
+      ></button>
+    </div>
+    <input type="file" id="file" accept=".pdf,.epub,.txt,.mobi" /><small
+      >文字版 PDF、EPUB、MOBI 或 TXT · PDF 保留原版式，其他格式提取文字</small
+    ><textarea
+      id="paste"
+      rows="6"
+      placeholder="也可以直接粘贴一段英文…"
+    ></textarea
+    ><button id="read" class="solid">开始阅读</button>
+    <p id="error"></p>
+  </dialog>
+  <dialog id="edit">
+    <h3 id="word"></h3>
+    <input id="def" placeholder="补充释义" />
+    <div id="history"></div>
+    <div class="row">
+      <button id="remove">删除</button>
+      <div class="grow"></div>
+      <button onclick="this.closest('dialog').close()">取消</button
+      ><button id="save" class="solid">保存</button>
+    </div>
+  </dialog>
+  <div id="deleted" class="row" hidden>
+    <span id="removedWord" role="status" class="cut"></span
+    ><button id="restoreWord">撤销</button>
+  </div>
+  <div id="notice" hidden></div>
+  <template id="licenses">NOTICES</template>
+  <script type="module">
+    /*APP*/
+  </script>
+</html>

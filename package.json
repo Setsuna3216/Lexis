@@ -1,0 +1,22 @@
+{
+  "name": "lexis-reader",
+  "version": "1.8.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/reader.test.mjs",
+    "desktop": "npm run build && dotnet run --project desktop/Lexis.csproj",
+    "publish:win": "npm run build && dotnet publish desktop/Lexis.csproj -c Release -r win-x64 --self-contained false -o dist/windows"
+  },
+  "dependencies": {
+    "@lingo-reader/mobi-parser": "^0.4.7",
+    "fflate": "^0.8.4",
+    "papaparse": "^5.5.3",
+    "pdfjs-dist": "^4.10.38",
+    "sql.js": "^1.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

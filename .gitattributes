@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.z binary
+*.png binary
+reader/data/* linguist-vendored

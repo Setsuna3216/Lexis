@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3405.78"/>
+    <None Include="../dist/Lexis.html" TargetPath="Reader/Lexis.html" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+  <Target Name="CheckReader" BeforeTargets="PrepareForBuild" Condition="!Exists('$(MSBuildProjectDirectory)/../dist/Lexis.html')">
+    <Error Text="Run npm ci and npm run build in the repository root before building the desktop shell." />
+  </Target>
+</Project>

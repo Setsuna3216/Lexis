@@ -1,0 +1,71 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import Papa from 'papaparse'
+import { analyze } from '../reader/forms.js'
+import { cards, restore, merge, saveFile } from '../reader/transfer.js'
+
+const example = {
+  word: 'try',
+  meaning: '尝试，努力',
+  context: 'She said, "I tried."',
+  book: 'Field Notes',
+  page: 5,
+  count: 1,
+  ExportedAt: null,
+}
+for (const [token, before, expected] of [
+  ['went', 'I ', 'go'],
+  ['written', 'I have ', 'write'],
+  ['servers', 'two ', 'server'],
+  ['indices', 'the ', 'index'],
+  ['children', 'three ', 'child'],
+]) {
+  test('Base form of ' + token, () =>
+    assert.equal(analyze(token, before).base, expected),
+  )
+}
+test('Distinguishes a noun from a verb in context', () => {
+  assert.equal(analyze('works', 'He ').label, '第三人称单数')
+  assert.equal(analyze('works', 'The ').label, '名词复数')
+})
+test('Four CSV fields survive commas, quotes, newlines and Chinese text', () => {
+  const data = cards([example])
+  assert.ok(data.startsWith('Front,Back,Tag,Note\r\n'))
+  const result = Papa.parse(data, { header: true, skipEmptyLines: true })
+  assert.deepEqual(result.errors, [])
+  assert.equal(result.data.length, 1)
+  assert.equal(result.data[0].Back, example.meaning)
+  assert.ok(result.data[0].Note.includes(example.context))
+  assert.match(result.data[0].Note, /Field Notes · p\. 5/)
+})
+test('Restoring twice retains one entry and the export timestamp', async () => {
+  const stamp = '2026-12-28T00:00:00Z'
+  const file = new File(
+    [
+      JSON.stringify({
+        format: 'LexisVocabulary',
+        version: 1,
+        entries: [{ ...example, ExportedAt: stamp }],
+      }),
+    ],
+    'backup.json',
+  )
+  const incoming = await restore(file)
+  const restored = merge(merge([example], incoming), incoming)
+  assert.equal(restored.length, 1)
+  assert.equal(restored[0].ExportedAt, stamp)
+  assert.equal(restored[0].count, 1)
+})
+test('Rejects invalid backups', async () => {
+  await assert.rejects(restore(new File(['[{}]'], 'backup.json')))
+})
+test('A cancelled desktop save is not a successful export', async () => {
+  class Bridge extends EventTarget {
+    postMessage({ id }) {
+      this.dispatchEvent(
+        new MessageEvent('message', { data: { id, saved: false } }),
+      )
+    }
+  }
+  assert.equal(await saveFile(new Bridge(), cards([example]), 'csv'), false)
+})
