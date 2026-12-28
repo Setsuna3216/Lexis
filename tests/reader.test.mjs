@@ -69,3 +69,24 @@ test('A cancelled desktop save is not a successful export', async () => {
   }
   assert.equal(await saveFile(new Bridge(), cards([example]), 'csv'), false)
 })
+
+import { arrowStep, pageScale } from '../reader/pagination.js'
+
+test('Default scale fits portrait and landscape pages within the reader', () => {
+  for (const page of [{width: 612,height: 792}, {width: 792,height: 612}]) {
+    for (const [w,h] of [[380,650],[1200,640],[640,900]]) {
+      const scale = pageScale(w,h,page)
+      assert.ok(page.width*scale <= w && page.height*scale <= h)
+      assert.equal(pageScale(w,h,page,2),2*scale)
+    }
+  }
+})
+
+test('Plain arrows turn pages without intercepting edits or modified shortcuts', () => {
+  assert.equal(arrowStep({key: 'ArrowLeft'}), -1)
+  assert.equal(arrowStep({key: 'ArrowRight'}), 1)
+  for (const override of [{altKey:true},{shiftKey:true},{ctrlKey:true},{metaKey:true},
+    {isComposing:true},{target:{isContentEditable:true}},{target:{closest:()=>true}}]){
+    assert.equal(arrowStep({key:'ArrowRight',...override}),0)
+  }
+})

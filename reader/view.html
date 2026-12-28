@@ -8,7 +8,7 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; script-src 'wasm-unsafe-eval' 'unsafe-inline' blob:; font-src blob: data:; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src blob:"
   />
-  <title>Lexis v1.8 · 阅读器</title>
+  <title>Lexis v1.9 · 阅读器</title>
   <style>
     * {
       box-sizing: border-box;
@@ -655,6 +655,68 @@
         max-height: 80dvh;
       }
     }
+    /* The document stays within the window. Only a zoomed page or a long list scrolls. */
+    body {
+      height: 100vh;
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      overflow: hidden;
+    }
+    header { height: clamp(46px, 7vh, 64px); }
+    main, body.hide main {
+      width: 100%;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: clamp(4px, 1.4vh, 16px) 2%;
+      gap: 16px;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    body.hide main { grid-template-columns: minmax(0, 1fr); }
+    section {
+      display: grid;
+      height: 100%;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+    }
+    nav, footer { padding: 4px 16px; }
+    article { min-height: 0; padding: clamp(8px, 2vh, 26px) 5%; overflow: hidden; }
+    #flow { width: 100%; height: 100%; min-height: 0; }
+    body:not(.pdf) #flow {
+      margin: auto;
+      max-width: 780px;
+      overflow: hidden;
+      column-count: 1;
+      column-gap: 24px;
+      column-fill: auto;
+      overflow-wrap: anywhere;
+    }
+    #tip { break-inside: avoid; }
+    .pdf #text { height: 100%; min-height: 0; display: flex; overflow: auto; }
+    .pdf .sheet { flex: none; }
+    aside { min-height: 0; max-height: 100%; top: 0; }
+    #page { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    @media (max-width: 880px) {
+      main, body.hide main { padding: 5px; }
+      aside { top: 60px; max-height: calc(100dvh - 70px); }
+      nav, footer { padding: 3px 8px; }
+    }
+    @media (max-width: 620px) {
+      .pdf #book { flex-basis: calc(100% - 52px); }
+      .pdf nav { row-gap: 0; }
+      header button, nav .plain { padding: 5px; }
+      header { padding: 4px 7px; }
+      #jump { width: 56px; }
+      #tip { display: none; }
+    }
+    @media (max-height: 520px) {
+      header { height: 40px; }
+      header button, nav .plain, footer .plain { padding-block: 3px; }
+      main, body.hide main { padding-block: 2px; }
+      #tip { display: none; }
+    }
   </style>
   <header>
     <svg width="34" height="36" viewBox="0 0 36 36">
@@ -665,7 +727,7 @@
       <path fill="#dba149" d="M20 9Q22 2 31 0Q30 6 20 9" /></svg
     ><b class="logo"
       >Lexis<small class="wide" style="font: 12px system-ui; letter-spacing: 0">
-        v1.8</small
+        v1.9</small
       ></b
     >
     <div class="grow"></div>
@@ -693,16 +755,18 @@
           ></small
           ><button id="goPage" class="plain">跳转</button>
         </div>
-        <button class="plain" title="恢复适宽" id="fit"></button
+        <button class="plain" title="恢复整页适应" id="fit"></button
         ><button class="plain" id="minus">A−</button
         ><button class="plain" id="plus">A+</button>
       </nav>
       <article>
+        <div id="flow">
         <label id="chapter"></label>
         <h1 id="title"></h1>
         <div id="text"></div>
         <div id="tip">
           点一下 <b>mitigate</b> 查词并收藏，拖选短语也能保存。
+        </div>
         </div>
       </article>
       <footer>
@@ -710,7 +774,7 @@
           id="prev"
           class="plain"
           data-i="left"
-          aria-label="上一页"
+          aria-label="上一页" title="上一页 (←)" aria-keyshortcuts="ArrowLeft"
         ></button>
         <div id="bar" class="grow"><div id="fill"></div></div>
         <span id="page"></span
@@ -718,7 +782,7 @@
           id="next"
           class="plain"
           data-i="right"
-          aria-label="下一页"
+          aria-label="下一页" title="下一页 (→)" aria-keyshortcuts="ArrowRight"
         ></button>
       </footer>
     </section>
@@ -726,7 +790,7 @@
       <div class="row">
         <h3 class="grow">
           我的生词 <span class="count">0</span>
-          <small style="font: 12px system-ui">v1.8</small>
+          <small style="font: 12px system-ui">v1.9</small>
         </h3>
         <button
           class="plain"

@@ -1,3 +1,4 @@
+import { arrowStep, pageScale } from './pagination.js'
 import { cards, merge, restore, saveFile } from './transfer.js'
 import verbMeanings from './data/verbMeanings.json' with { type: 'json' }
 import { analyze, paradigm } from './forms.js'
@@ -277,6 +278,7 @@ function renderWords(p, line) {
     } else p.append(s)
   }
 }
+let readingFont = ''
 let pdf = null,
   zoom = 1,
   ticket = 0,
@@ -314,14 +316,60 @@ on('fit', () => {
   zoom = 1
   drawPDF()
 })
-let lastWidth = 0
+const flow = $('flow')
+let part = 0, parts = 1, lastSize = '', anchor = null
+function panelSize() {
+  return panel.clientWidth + 'x' + panel.clientHeight
+}
+function showPart(target) {
+  const gap = parseFloat(getComputedStyle(flow).columnGap) || 0
+  const frame = flow.getBoundingClientRect()
+  const stride = frame.width + gap
+  parts = pdf || !stride ? 1 : Math.max(1, Math.round((flow.scrollWidth + gap) / stride))
+  // Reflow around the first visible word when the reading area changes.
+  const preserveAnchor = !pdf && target == null && anchor?.isConnected && stride
+  if (preserveAnchor) {
+    target = Math.floor((anchor.getBoundingClientRect().left - frame.left + flow.scrollLeft + 1) / stride)
+  }
+  part = Math.max(0, Math.min(target ?? part, parts - 1))
+  flow.scrollLeft = part * stride
+  if (!preserveAnchor) anchor = null
+  if (!pdf && !anchor && part > 0) {
+    for (const word of panel.querySelectorAll('w')) {
+      const left = word.getBoundingClientRect().left
+      if (left >= frame.left - 1 && left < frame.right) {
+        anchor = word
+        break
+      }
+    }
+  }
+  $('page').textContent = (pos + 1) + ' / ' + pages.length +
+    (parts > 1 ? ' · ' + (part + 1) + '/' + parts : '')
+  $('fill').style.width = ((pos + (part + 1) / parts) * 100) / pages.length + '%'
+  $('prev').disabled = pos === 0 && part === 0
+  $('next').disabled = pos === pages.length - 1 && part === parts - 1
+}
+function turn(step) {
+  if ($(step < 0 ? 'prev' : 'next').disabled) return
+  getSelection()?.removeAllRanges()
+  $('pop').hidden = true
+  if (!pdf && part + step >= 0 && part + step < parts) {
+    showPart(part + step)
+    return
+  }
+  pos += step
+  render(step < 0 ? Infinity : 0)
+}
 new ResizeObserver(() => {
-  if (!pdf || lastWidth === panel.clientWidth) return
+  if (!pdf) {
+    if (pages.length) showPart()
+    return
+  }
   clearTimeout(resizeTimer)
   resizeTimer = setTimeout(() => {
-    if (pdf && lastWidth !== panel.clientWidth) drawPDF()
-  }, 120)
-}).observe(panel)
+    if (pdf && lastSize !== panelSize()) drawPDF()
+  }, 90)
+}).observe(flow)
 async function drawPDF() {
   const id = ++ticket,
     doc = pdf,
@@ -329,8 +377,7 @@ async function drawPDF() {
   task?.cancel()
   task = null
   $('pop').hidden = true
-  lastWidth = panel.clientWidth
-  $('fit').textContent = zoom === 1 ? '适宽' : Math.round(zoom * 100) + '%'
+  $('fit').textContent = zoom === 1 ? '整页' : Math.round(zoom * 100) + '%'
   $('jump').value = index
   $('total').textContent = '/ ' + doc.numPages
   const box = document.createElement('div'),
@@ -342,7 +389,8 @@ async function drawPDF() {
   try {
     const page = await doc.getPage(index)
     if (id !== ticket) return
-    const scale = (lastWidth * zoom) / page.getViewport({ scale: 1 }).width
+    lastSize = panelSize()
+    const scale = pageScale(panel.clientWidth, panel.clientHeight, page.getViewport({ scale: 1 }), zoom)
     const viewport = page.getViewport({ scale })
     const { width, height } = viewport
     const ratio = Math.min(
@@ -365,7 +413,7 @@ async function drawPDF() {
     if (id !== ticket) return
     task = null
     panel.replaceChildren(box)
-    panel.scrollLeft = 0
+    panel.scrollTo(0, 0)
     const content = await page.getTextContent()
     if (id !== ticket) return
     const textLayer = new TextLayer({
@@ -428,20 +476,17 @@ async function drawPDF() {
   }
 }
 
-function render() {
+function render(target = 0) {
   $('pop').hidden = true
+  panel.style.fontSize = pdf ? '' : readingFont
   $('book').textContent = book
   renderWords($('title'), pages === sample ? demo[pos] : '')
   $('chapter').textContent =
     (pages === sample ? 'CHAPTER  ' : 'PAGE  ') +
     String(pos + 1).padStart(2, '0')
-  $('page').textContent = pos + 1 + ' / ' + pages.length
-  $('fill').style.width = ((pos + 1) * 100) / pages.length + '%'
-  $('prev').disabled = pos === 0
-  $('next').disabled = pos === pages.length - 1
   $('tip').hidden = pages !== sample || pos !== 0 || lex.length > 0
   if (pdf) {
-    window.scrollTo(0, 0)
+    showPart(0)
     drawPDF()
     return
   }
@@ -452,7 +497,7 @@ function render() {
     $('text').append(p)
   }
   list()
-  window.scrollTo(0, 0)
+  showPart(target)
 }
 const segment = new Intl.Segmenter('en', { granularity: 'sentence' })
 function capture(word, node, rect, mode = 'auto') {
@@ -515,6 +560,7 @@ function capture(word, node, rect, mode = 'auto') {
   lex = [entry, ...lex.filter((e) => e !== old)]
   persist()
   $('tip').hidden = true
+  if (!pdf) showPart()
   selected = raw
   const display = $('clickedForm')
   display.textContent = info.label ? word + ' · ' + info.label : ''
@@ -608,6 +654,12 @@ document.addEventListener('pointerdown', (e) => {
 })
 document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return
+  const step = arrowStep(e)
+  if (step) {
+    e.preventDefault()
+    turn(step)
+    return
+  }
   if (e.key === 'Escape') $('pop').hidden = true
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
     e.preventDefault()
@@ -630,20 +682,15 @@ for (const [id, n] of [
       drawPDF()
       return
     }
-    $('text').style.fontSize =
+    readingFont = $('text').style.fontSize =
       Math.max(
         15,
         Math.min(32, parseFloat(getComputedStyle($('text')).fontSize) + n),
       ) + 'px'
+    showPart()
   })
-on('prev', () => {
-  pos--
-  render()
-})
-on('next', () => {
-  pos++
-  render()
-})
+on('prev', () => turn(-1))
+on('next', () => turn(1))
 on('home', () => {
   changePDF(null)
   book = 'On Call  /  Field Notes'

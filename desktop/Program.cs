@@ -23,7 +23,7 @@ internal sealed class ReaderWindow : Window
 
     public ReaderWindow()
     {
-        Title = "Lexis v1.8";
+        Title = "Lexis v1.9";
         Width = 1240;
         Height = 880;
         Content = reader;

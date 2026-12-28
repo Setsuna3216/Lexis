@@ -49,3 +49,7 @@ The browser and desktop clients use the same reader bundle. PDF.js draws the ori
 Edit `reader/view.html` and the JavaScript modules, then rebuild. The generated HTML and compiled Windows binaries are excluded from Git. GitHub Actions runs the tests and packages both builds on pushes and pull requests. See [the workflow](.github/workflows/build.yml) and [regression tests](tests/reader.test.mjs).
 
 The word tables in `reader/data` include an [ECDICT](https://github.com/skywind3000/ECDICT) subset and local corrections. The file `words.z` contains zlib-compressed UTF-8 JSON. See [third-party notices](NOTICE.txt) for attribution and dependency licenses.
+
+## Reading controls in v1.9
+
+Press **←** or **→** to turn pages. Text fields and dialogs keep their own keyboard controls. PDFs fit both dimensions by default. Use **+** or **−** to zoom and click the percentage to return to whole-page view. Reflowable documents split long sections into screen-sized pages. The second counter shows the position within the section.
