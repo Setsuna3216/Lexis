@@ -466,6 +466,8 @@ async function drawPDF() {
     const sentences = segment.segment(raw)
     spans.forEach((span, i) => {
       const line = span.textContent
+      // Transparent spaces may overlap the last pixel of the previous word.
+      if (!line.trim()) span.style.pointerEvents = "none"
       if (!/[a-z]/i.test(line)) return
       renderWords(span, line)
       let offset = offsets[i]

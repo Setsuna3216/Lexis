@@ -67,3 +67,7 @@ Bindings are stored locally for the current browser origin or WebView2 profile. 
 - The built-in dictionary includes a small technical glossary and phrase rules in reader/senses.js. Manual definitions and higher-priority dictionary hits take precedence. Click a word again to refresh its automatic definition. Already exported cards stay marked as exported.
 - At build time reader/pronunciation.js approximates American IPA from CMUdict. Pronunciation variants and stress placement can differ from the operating system's speech voice. Audio uses system speech synthesis, preferring local US English.
 - The four-column CSV keeps pronunciation, usage, forms, examples and sources in Note. Back up your vocabulary as JSON before switching between browser files or desktop profiles.
+
+### PDF word alignment in v1.11.1
+
+The build step in pdf-worker.mjs routes ordinary horizontal word gaps through PDF.js's separate-space path. Each word then starts at its PDF position, so fallback font widths no longer accumulate across a line. The visible page still uses the original canvas rendering. When upgrading PDF.js, review addFakeSpaces and test both edges of adjacent words at multiple zoom levels. Check drag selection and sentence context too. Some PDFs have missing or inaccurate text coordinates.

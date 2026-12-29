@@ -7,7 +7,7 @@ const ipa = Object.fromEntries(Object.entries(cmu)
 Object.assign(ipa, { derive: 'dɪˈɹaɪv', arbitrary: 'ˈɑɹbəˌtɹɛɹi' })
 import { build } from 'esbuild'
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
+import { wordWorker } from './pdf-worker.mjs'
 const read = (f) => fs.readFileSync(f, 'utf8'),
   bin = (f) => fs.readFileSync(f).toString('base64')
 const b = await build({
@@ -38,13 +38,7 @@ const b = await build({
     SQLWASM: JSON.stringify(bin('node_modules/sql.js/dist/sql-wasm.wasm')),
     PHONETICS: JSON.stringify(deflateSync(JSON.stringify(ipa)).toString('base64')),
     WORDS: JSON.stringify(bin('reader/data/words.z')),
-    WORKER: JSON.stringify(
-      bin(
-        createRequire(import.meta.url).resolve(
-          'pdfjs-dist/build/pdf.worker.min.mjs',
-        ),
-      ),
-    ),
+    WORKER: JSON.stringify(await wordWorker()),
   },
 })
 fs.mkdirSync('dist', { recursive: true })
